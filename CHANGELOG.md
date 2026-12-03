@@ -1,10 +1,8 @@
 # Changelog
 
-All notable changes to this project are documented in this file.
+From 0.1.1 on, every merge to `main` is a release, and the notes of each version are on its [GitHub Release](https://github.com/joboyx/obsidian-sync-gate/releases). This file keeps the notes of the versions before that.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
 
 ## [0.1.0] - 2026-11-03
 
@@ -24,5 +22,4 @@ First public test release, through BRAT.
 - Settings for protected notes, lock on resume (on mobile only by default), slow-sync time, quiet unlock time, connect grace time and debug logging. The protected note setting follows a rename of the note.
 - Commands "Show gate status", "Unlock editing until next sync check" and, with debug logging on, "Save diagnostic log".
 
-[Unreleased]: https://github.com/joboyx/obsidian-sync-gate/compare/0.1.0...HEAD
 [0.1.0]: https://github.com/joboyx/obsidian-sync-gate/releases/tag/0.1.0

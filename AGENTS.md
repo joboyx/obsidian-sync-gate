@@ -24,7 +24,9 @@ User docs are in `README.md`. Contributor docs are in `CONTRIBUTING.md`.
 | `versions.json`          | Map of plugin version to `minAppVersion`                                                      |
 | `version-bump.mjs`       | `npm version` hook: writes the new version to `manifest.json` and `versions.json`             |
 | `docs/demo/`             | HTML sources of the README illustrations; `docs/images/` holds the rendered PNG files         |
-| `.agents/skills/`        | Repo skills `syncgate-verify` and `release` (`.claude/skills` links here)                     |
+| `scripts/tag-release.sh` | Release step of CI: picks the next free `X.Y.Z`, commits the version bump, tags               |
+| `.github/workflows/`     | `ci.yml` (checks, then the release gate on `main`) and `release.yml` (called by the gate)     |
+| `.agents/skills/`        | Repo skills `syncgate-verify` and `syncgate-release` (`.claude/skills` links here)            |
 
 `main.js` is build output. It is a release asset and is not committed.
 
@@ -40,15 +42,15 @@ Run from the repo root with the Node.js version in `.nvmrc`.
 | Unit tests                      | `npm test`                               |
 | Type-check and production build | `npm run build`                          |
 | Watch build for a dev vault     | `npm run dev`                            |
-| Bump the version (release PR)   | `npm version X.Y.Z --no-git-tag-version` |
+| Raise the minor or major version | `npm version X.Y.0 --no-git-tag-version` |
 
-CI (`.github/workflows/ci.yml`) runs `npm ci` and `npm run check` in the job `check` on every push to `main` and on every pull request. A pushed tag `X.Y.Z` runs `.github/workflows/release.yml`, which builds a draft GitHub release with the notes from `CHANGELOG.md`.
+CI (`.github/workflows/ci.yml`) runs `npm ci` and `npm run check` in the job `check` on every push to `main` and on every pull request. On a push to `main`, after `check` passes, the `release` job calls `.github/workflows/release.yml`: it bumps the patch past the last tag (commit `chore(release): vX.Y.Z`), tags `X.Y.Z`, and publishes the GitHub Release. Guard tests: `tests/release-workflows.test.ts`, `tests/tag-release.test.ts`.
 
 ## Branches and pull requests
 
 - Never push to `main`. Every change goes on a branch `<feat|fix|docs|chore|ci>/<short-description>` and merges to `main` through a pull request.
 - The pull request merges with a merge commit after the `check` job passes. Squash merges are off, and the branch is deleted after the merge.
-- Tags are the only thing pushed to the repo directly, and only in the release flow.
+- A merge to `main` is a release. CI tags and publishes every merge whose checks pass; nobody tags or publishes by hand. Only the release job pushes to `main` directly (the `chore(release)` commit and the tag), with the deploy key in the `release` environment.
 
 ## Rules
 
@@ -61,7 +63,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci` and `npm run check` in the job `ch
 - Use made-up names only in examples, fixtures, tests and docs: vault `Demo vault`, notes `Weekly plan`, `Shopping list`, `Ideas`. Never paste real vault content or real file paths.
 - Every exported function, type and constant has a JSDoc block.
 - Commits use [Conventional Commits](https://www.conventionalcommits.org/) with a scope, for example `fix(gate): …`.
-- Update `README.md` and the `Unreleased` section of `CHANGELOG.md` when behavior changes.
+- Update `README.md` when behavior changes. Release notes come from the merged pull requests; `CHANGELOG.md` keeps only the notes up to 0.1.0.
 
 ## Definition of done
 
@@ -69,10 +71,10 @@ A change is done when:
 
 - `npm run check` passes; CI runs the same command.
 - New pure logic has unit tests.
-- A behavior change passes the repo skill `syncgate-verify`, and `README.md` and the `Unreleased` section of `CHANGELOG.md` describe it.
-- The pull request into `main` is merged with a merge commit.
+- A behavior change passes the repo skill `syncgate-verify`, and `README.md` describes it.
+- The pull request into `main` is merged with a merge commit. That merge is the release: CI publishes it, with no tag or release by hand.
 
 ## Skills
 
 - `syncgate-verify` (`.agents/skills/syncgate-verify/SKILL.md`): run the checks, load the build in a test vault and prove each lock scenario. Run it after a behavior change.
-- `release` (`.agents/skills/release/SKILL.md`): open a release pull request with the changelog and the version bump, merge it, then tag `main` and push the tag on the owner's yes.
+- `syncgate-release` (`.agents/skills/syncgate-release/SKILL.md`): how a merge to `main` releases a version, how to ship a minor or major version, and how to watch a release.
