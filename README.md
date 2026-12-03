@@ -4,20 +4,46 @@
 
 <h1 align="center">Sync Gate</h1>
 
-<p align="center">An Obsidian plugin that blocks note editing until Obsidian Sync has brought in the changes from your other devices.</p>
+<p align="center"><strong>Let Sync finish first. Then write.</strong></p>
+
+<p align="center">An Obsidian plugin that blocks note editing until Obsidian Sync has brought in the changes from your other devices. A quick edit on your phone then cannot conflict with newer text from your laptop.</p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-plugin-7c3aed.svg" alt="Obsidian plugin"></a>
   <a href="https://github.com/joboyx/obsidian-sync-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/joboyx/obsidian-sync-gate/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
-  <a href="https://github.com/joboyx/obsidian-sync-gate/releases/latest"><img src="https://img.shields.io/github/v/release/joboyx/obsidian-sync-gate" alt="Latest release"></a>
+  <a href="https://github.com/joboyx/obsidian-sync-gate/releases/latest"><img src="https://img.shields.io/github/v/release/joboyx/obsidian-sync-gate?label=release" alt="Latest release"></a>
+  <a href="https://github.com/joboyx/obsidian-sync-gate/releases"><img src="https://img.shields.io/github/downloads/joboyx/obsidian-sync-gate/total?label=downloads" alt="Total downloads of the release files"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-plugin-7c3aed.svg?logo=obsidian&amp;logoColor=white" alt="Obsidian plugin"></a>
+  <a href="https://obsidian.md/sync"><img src="https://img.shields.io/badge/works%20with-Obsidian%20Sync-7c3aed.svg" alt="Works with Obsidian Sync"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/runs%20on-desktop%20%C2%B7%20iOS%20%C2%B7%20Android-6f42c1.svg" alt="Runs on desktop, iOS and Android"></a>
+  <a href="#features"><img src="https://img.shields.io/badge/network%20calls-none-2ea44f.svg" alt="Network calls: none"></a>
+</p>
+
+<p align="center">
+  <a href="#install"><strong>Install</strong></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#settings">Settings</a> ·
+  <a href="#faq">FAQ</a>
 </p>
 
 ![A locked note, "Weekly plan", on desktop. A dimmed layer covers the note. A card in the center shows a sync icon, the title "Waiting for Sync", the text "Getting changes from your other devices. Editing opens when Sync finishes." and an "Edit anyway" button. The status bar shows a lock icon and "Locked".](docs/images/desktop-locked.png)
 
-Sync Gate blocks editing of notes while Obsidian Sync still brings in changes from your other devices. A quick edit on your phone then cannot conflict with newer text from your laptop.
-
 > **Status: early development.** The lock rules, the Sync status reader and the editor lock are in place. Test the plugin on your devices before you rely on it.
+
+## Features
+
+- **Locks at the risky moments.** When the app opens, when a phone or tablet comes back from the background, and when the network returns, Sync Gate locks all notes until Sync reports a new "Fully synced".
+- **One-note lock for incoming changes.** When a change from another device arrives for the open note, only that note locks until the download ends. Your own uploads and changes to other notes do not lock.
+- **Never stuck.** **Edit anyway** always ends the lock. A lock also ends when Sync stays up to date with no activity for 15 seconds, and the button becomes prominent when Sync shows no progress for 20 seconds.
+- **Offline and pause aware.** When the device is offline or Sync is paused, Sync Gate does not lock and shows a banner instead.
+- **Fails open.** When an app update changes the internal Sync API and Sync Gate cannot read the Sync state, it does not lock and shows a warning.
+- **Desktop and mobile.** A status bar item on desktop and a status icon in the note header on phones and tablets show the gate state, in your theme's colors and icons.
+- **All notes or one note.** Protect the whole vault, or only one note that you edit on more than one device. The slow-sync, quiet and connection wait times are settings.
+- **Private.** No network calls and no telemetry. The optional diagnostic log holds states and Sync member names only, never note names or note text.
 
 ## Screenshots
 
@@ -128,6 +154,24 @@ Install the plugin on every device that edits the vault.
 
 All times must be whole numbers greater than 0.
 
+## FAQ
+
+### How do I stop Obsidian Sync conflicts when I edit on my phone?
+
+Install Sync Gate on every device that edits the vault. When the app opens or comes back from the background, Sync Gate locks your notes until Sync reports "Fully synced", so you type into the newest version of each note.
+
+### Does Sync Gate work with Obsidian Git, iCloud or Syncthing?
+
+No. Sync Gate reads only the core Obsidian Sync plugin. Without Sync, it does not lock and shows a warning banner.
+
+### Can I still edit when I am offline?
+
+Yes. When the device has no network, Sync Gate does not lock and shows an offline banner. Sync merges your offline edits when the network comes back. See [Offline](#offline).
+
+### Is Sync Gate in the Obsidian community plugins list?
+
+Not yet. Install it with BRAT or by hand, as in [Install](#install).
+
 ## Limitations
 
 - **Undocumented API.** Sync Gate reads internal members of the core Sync plugin. An app update can change them. Sync Gate then stops locking and shows a warning.
@@ -146,3 +190,5 @@ The Sync status mapping is adapted from [sync-reminder](https://github.com/HEIXI
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+<p align="center">If Sync Gate saves you from a sync conflict, a star on GitHub helps other people find it.</p>
