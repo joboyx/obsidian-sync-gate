@@ -30,4 +30,17 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	// Tests run in Node only and never ship in the plugin, so the mobile rule
+	// against Node.js modules does not apply to them.
+	{
+		files: ['tests/**/*.ts'],
+		languageOptions: {
+			globals: {
+				...globals.node,
+			},
+		},
+		rules: {
+			'obsidianmd/no-nodejs-modules': 'off',
+		},
+	},
 );

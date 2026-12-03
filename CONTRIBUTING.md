@@ -72,17 +72,13 @@ Every change goes to `main` through a pull request. Do not push to `main`.
 
 ## Release process
 
-Maintainers only.
+A merge to `main` is a release. Nobody tags or publishes by hand.
 
-1. Create the branch `chore/release-X.Y.Z` from an up-to-date `main`.
-2. Update `CHANGELOG.md`: move the `Unreleased` entries under a heading for the new version, for example `## [0.2.0] - 2027-01-31`, and set the links for `Unreleased` and the new version at the end of the file.
-3. Run `npm version X.Y.Z --no-git-tag-version`. This updates `package.json`, `package-lock.json`, `manifest.json` and `versions.json`, and does not commit or tag.
-4. Commit the changes, push the branch and open a release pull request. Merge it with a merge commit after the `check` CI job passes.
-5. On `main`, pull the merge and create the annotated tag `X.Y.Z`: `git tag -a X.Y.Z -m "Sync Gate X.Y.Z"`. Use no `v` prefix: Obsidian requires the tag to equal the version in `manifest.json`.
-6. Push only the tag: `git push origin X.Y.Z`.
-7. The release workflow builds the plugin and creates a draft GitHub release with `main.js`, `manifest.json` and `styles.css`. The release notes are the section of that version in `CHANGELOG.md`.
-8. Check the assets of the draft release, then publish it.
+1. CI runs the `check` job on the merge commit.
+2. When `check` passes and the commit is still the tip of `main`, the `release` job of `ci.yml` calls `.github/workflows/release.yml`.
+3. `scripts/tag-release.sh` picks the version: the version in `package.json` when its tag does not exist yet, else the next free patch. When the version moves, it runs `npm version` (which also updates `manifest.json` and `versions.json`) and commits `chore(release): vX.Y.Z`.
+4. The workflow builds the plugin, checks the release files, pushes `main` and the annotated tag `X.Y.Z` in one atomic push, and publishes the GitHub Release with `main.js`, `manifest.json`, `styles.css` and generated notes. The tag has no `v` prefix: Obsidian requires the tag to equal the version in `manifest.json`.
 
-The workflow fails if the tag does not match the version in `manifest.json`, or if `CHANGELOG.md` has no section for the version.
+For a minor or major version, run `npm version X.Y.0 --no-git-tag-version` in the pull request. The merge releases that version.
 
-The `release` skill in `.agents/skills/release/` has the same steps with the checks between them, for maintainers who use a coding agent.
+The release commit is pushed with a deploy key that is the only bypass actor of the `main` ruleset. Its private key is the secret `RELEASE_DEPLOY_KEY` of the environment `release`, which only `main` can read.

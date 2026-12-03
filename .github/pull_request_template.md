@@ -13,4 +13,5 @@
 - [ ] `npm test` passes.
 - [ ] `npm run build` passes.
 - [ ] I added or updated tests for changed lock rules.
-- [ ] I updated `README.md` and `CHANGELOG.md` when the behavior changed.
+- [ ] I updated `README.md` when the behavior changed.
+- [ ] A new minor or major version: I ran `npm version X.Y.0 --no-git-tag-version`. The merge releases it.
