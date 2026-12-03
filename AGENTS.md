@@ -24,7 +24,7 @@ User docs are in `README.md`. Contributor docs are in `CONTRIBUTING.md`.
 | `versions.json`          | Map of plugin version to `minAppVersion`                                                      |
 | `version-bump.mjs`       | `npm version` hook: writes the new version to `manifest.json` and `versions.json`             |
 | `docs/demo/`             | HTML sources of the README illustrations; `docs/images/` holds the rendered PNG files         |
-| `.agents/skills/`        | Repo skills `verify` and `release` (`.claude/skills` links here)                              |
+| `.agents/skills/`        | Repo skills `syncgate-verify` and `release` (`.claude/skills` links here)                     |
 
 `main.js` is build output. It is a release asset and is not committed.
 
@@ -35,13 +35,14 @@ Run from the repo root with the Node.js version in `.nvmrc`.
 | Task                            | Command                                  |
 | ------------------------------- | ---------------------------------------- |
 | Install dependencies            | `npm ci`                                 |
+| Full gate (CI)                  | `npm run check` (lint, test and build)   |
 | Lint (Obsidian plugin rules)    | `npm run lint`                           |
 | Unit tests                      | `npm test`                               |
 | Type-check and production build | `npm run build`                          |
 | Watch build for a dev vault     | `npm run dev`                            |
 | Bump the version (release PR)   | `npm version X.Y.Z --no-git-tag-version` |
 
-CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, test and build in the job `check` on every push to `main` and on every pull request. A pushed tag `X.Y.Z` runs `.github/workflows/release.yml`, which builds a draft GitHub release with the notes from `CHANGELOG.md`.
+CI (`.github/workflows/ci.yml`) runs `npm ci` and `npm run check` in the job `check` on every push to `main` and on every pull request. A pushed tag `X.Y.Z` runs `.github/workflows/release.yml`, which builds a draft GitHub release with the notes from `CHANGELOG.md`.
 
 ## Branches and pull requests
 
@@ -62,7 +63,16 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, test and build in the job `
 - Commits use [Conventional Commits](https://www.conventionalcommits.org/) with a scope, for example `fix(gate): …`.
 - Update `README.md` and the `Unreleased` section of `CHANGELOG.md` when behavior changes.
 
+## Definition of done
+
+A change is done when:
+
+- `npm run check` passes; CI runs the same command.
+- New pure logic has unit tests.
+- A behavior change passes the repo skill `syncgate-verify`, and `README.md` and the `Unreleased` section of `CHANGELOG.md` describe it.
+- The pull request into `main` is merged with a merge commit.
+
 ## Skills
 
-- `verify` (`.agents/skills/verify/SKILL.md`): run the checks, load the build in a test vault and prove each lock scenario. Run it after a behavior change.
+- `syncgate-verify` (`.agents/skills/syncgate-verify/SKILL.md`): run the checks, load the build in a test vault and prove each lock scenario. Run it after a behavior change.
 - `release` (`.agents/skills/release/SKILL.md`): open a release pull request with the changelog and the version bump, merge it, then tag `main` and push the tag on the owner's yes.

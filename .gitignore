@@ -19,6 +19,6 @@ data.json
 
 # Keep these even when a global ignore file drops them.
 !AGENTS.md
-!CLAUDE.md
 !.agents/
 !.claude/
+.claude/settings.local.json

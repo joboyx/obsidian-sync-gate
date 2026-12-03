@@ -1,9 +1,9 @@
 ---
-name: verify
+name: syncgate-verify
 description: Verifies a change to Sync Gate. Runs lint, tests and the production build, then loads the build in a test vault with Obsidian Sync and checks each lock scenario against its pass rule. Use after a behavior change, before a release, or when asked to prove that the lock works.
 ---
 
-# verify
+# syncgate-verify
 
 Run all steps from the repo root. Stop at the first failure and report it.
 
@@ -13,12 +13,10 @@ The lock rules have unit tests (`tests/gate.test.ts` and others). This skill als
 
 ```sh
 npm ci
-npm run lint
-npm test
-npm run build
+npm run check          # lint, unit tests, type-check and production build
 ```
 
-All four must exit 0. Lint warnings do not block; report new ones.
+Both must exit 0. Lint warnings do not block; report new ones.
 
 ## 2. Load the build in a test vault
 
@@ -57,3 +55,7 @@ End with this table:
 | 1   | …        | pass/fail | diagnostic log note or console lines |
 
 Under the table, give the app version, the platform of each device and the commit that was built. Quote the gate decisions from the log for each failed scenario.
+
+## Learned gotchas
+
+When a step in this skill fails or misleads and you verify the fix in the same session, add one dated line here: the symptom, then the fix. When gotchas collect around one cause, fix the cause in the tool and delete them.
