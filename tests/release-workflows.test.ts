@@ -119,14 +119,15 @@ describe('ci.yml', () => {
 		expect(gate).not.toContain('contents: write');
 	});
 
-	it('calls release.yml only from the gated release job, with the release secrets', () => {
+	it('calls release.yml only from the gated release job', () => {
 		const release = job(ciJobs, 'release');
 
 		expect(needs(release)).toEqual(['release-gate']);
 		expect(release).toContain("if: needs.release-gate.outputs.current == 'true'");
 		expect(release).toContain('uses: ./.github/workflows/release.yml');
 		expect(release).toContain('contents: write');
-		expect(release).toContain('secrets: inherit');
+		// The deploy key comes from the called job's environment; no repository secret flows in.
+		expect(release).not.toContain('secrets:');
 	});
 
 	it('defaults to a read-only token and sets a timeout on every job it runs', () => {
@@ -160,6 +161,13 @@ describe('release.yml', () => {
 
 		expect(at).not.toContain(-1);
 		expect([...at].sort((a, b) => a - b)).toEqual(at);
+	});
+
+	it('resumes a HEAD tag that has no GitHub Release instead of ending green', () => {
+		const resume = /if \[\[ -z "\$tag" \]\] \|\| gh release view "\$tag"[^\n]*\n[^\n]*skip:[^\n]*\n\s*else\n[^\n]*resume:[^\n]*\n\s*version="\$tag"/;
+
+		expect(RELEASE_YML).toMatch(/tag=\$\(git tag --points-at HEAD/);
+		expect(RELEASE_YML).toMatch(resume);
 	});
 
 	it('publishes the release with the three plugin files, never a draft', () => {

@@ -74,7 +74,6 @@ jobs:
     if: needs.release-gate.outputs.current == 'true'
     permissions:
       contents: write
+    # No `secrets:`: the called job declares `environment: release` and reads
+    # its RELEASE_DEPLOY_KEY there; a caller cannot pass environment secrets.
     uses: ./.github/workflows/release.yml
-    # The `release` environment secret RELEASE_DEPLOY_KEY reaches the called
-    # workflow only with `inherit`.
-    secrets: inherit

@@ -59,9 +59,10 @@ jobs:
       # chore(release) commit or already has a tag. Behavior tests:
       # tests/tag-release.test.ts.
       # A HEAD tag with no GitHub Release is a run whose publish step failed
-      # after the push. The CI run of the pushed chore(release) commit (or a
-      # re-run) releases that tag again instead of ending green with no
-      # Release. The push is then a no-op.
+      # after the push. Only a run whose HEAD carries the tag resumes it: the
+      # CI run of the pushed chore(release) commit (or a re-run of that run).
+      # Do not re-run the merge run: its HEAD has no tag, so it picks the next
+      # version and its push of main is refused. The push here is a no-op.
       - id: tag
         name: Tag the release locally
         run: |
@@ -103,7 +104,8 @@ jobs:
 
       # --verify-tag: fail instead of letting gh make a new tag when the tag
       # is not on GitHub. If this step fails after the push, the CI run of the
-      # chore(release) commit publishes the tag (see the tag step).
+      # chore(release) commit publishes the tag (see the tag step); re-run
+      # that run, never the merge run.
       - name: Publish the GitHub Release
         if: steps.tag.outputs.version != ''
         env:

@@ -58,7 +58,7 @@ Pass: the tag is the expected `X.Y.Z`, `draft` is `false`, and the assets are `m
 | `release-gate` and `release` skipped          | A check failed, or a newer merge landed first (its run releases). Fix the check in a new pull request.                                                                       |
 | `release` failed before `Push main and the tag` | No commit, tag or release reached GitHub. Fix the cause in a new pull request; its merge releases.                                                                         |
 | Push refused with `GH013` or a permission error | The deploy key or its bypass is missing. Report it to the owner; do not push by hand.                                                                                      |
-| The tag exists but the Release step failed    | The CI run of the `chore(release)` commit finds the tag with no Release and publishes it. If that run is done and still no Release, re-run its failed jobs; report to the owner. |
+| The tag exists but the Release step failed    | The CI run of the `chore(release)` commit finds the tag with no Release and publishes it. If that run is done and still no Release, re-run that run (never the merge run: it picks the next version and its push is refused). If a newer merge cancelled that queued run, report to the owner. |
 
 Never delete or move a published tag, and never force-push, without the owner's explicit yes.
 
