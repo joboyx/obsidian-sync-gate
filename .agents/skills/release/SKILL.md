@@ -74,7 +74,7 @@ git commit -m "chore(release): X.Y.Z"
 npm ci && npm run lint && npm test && npm run build
 ```
 
-Then run the `verify` skill. Every scenario that the change touches must pass. Keep its report table for step 9.
+Then run the `syncgate-verify` skill. Every scenario that the change touches must pass. Keep its report table for step 9.
 
 ## 8. Check commit identities
 

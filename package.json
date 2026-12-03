@@ -8,6 +8,7 @@
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"check": "npm run lint && npm test && npm run build",
 		"lint": "eslint .",
 		"test": "vitest run",
 		"version": "node version-bump.mjs && git add manifest.json versions.json"
