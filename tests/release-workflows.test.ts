@@ -126,8 +126,8 @@ describe('ci.yml', () => {
 		expect(release).toContain("if: needs.release-gate.outputs.current == 'true'");
 		expect(release).toContain('uses: ./.github/workflows/release.yml');
 		expect(release).toContain('contents: write');
-		// The deploy key comes from the called job's environment; no repository secret flows in.
-		expect(release).not.toContain('secrets:');
+		// Without `inherit` the called job sees an empty RELEASE_DEPLOY_KEY and its push is refused.
+		expect(release).toContain('secrets: inherit');
 	});
 
 	it('defaults to a read-only token and sets a timeout on every job it runs', () => {
