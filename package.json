@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-sync-gate",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "Blocks note editing until Sync has pulled in changes from other devices.",
 	"main": "main.js",
 	"type": "module",
