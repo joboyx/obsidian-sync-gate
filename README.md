@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Let Sync finish first. Then write.</strong></p>
 
-<p align="center">An Obsidian plugin that blocks note editing until Obsidian Sync has brought in the changes from your other devices. A quick edit on your phone then cannot conflict with newer text from your laptop.</p>
+<p align="center">An Obsidian plugin that blocks note editing until Obsidian Sync has brought in the changes from your other devices. A quick edit on your phone then does not race the newer text that Sync still brings in from your laptop.</p>
 
 <p align="center">
   <a href="https://github.com/joboyx/obsidian-sync-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/joboyx/obsidian-sync-gate/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -158,7 +158,7 @@ All times must be whole numbers greater than 0.
 
 ### How do I stop Obsidian Sync conflicts when I edit on my phone?
 
-Install Sync Gate on every device that edits the vault. When the app opens or comes back from the background, Sync Gate locks your notes until Sync reports "Fully synced", so you type into the newest version of each note.
+Install Sync Gate on every device that edits the vault. When the app opens or comes back from the background, Sync Gate locks your notes until Sync confirms that it is up to date, so you do not type while Sync still downloads changes. Sync Gate knows only what Sync on this device reports; see [Limitations](#limitations).
 
 ### Does Sync Gate work with Obsidian Git, iCloud or Syncthing?
 
