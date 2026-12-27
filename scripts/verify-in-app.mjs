@@ -114,22 +114,28 @@ async function openSession(url) {
 	return { send, run };
 }
 
+/** Waits until the vault window has loaded. */
+async function appLoaded(session) {
+	const deadline = Date.now() + START_TIMEOUT_MS;
+	while (Date.now() < deadline) {
+		// The call fails while the page still loads. The deadline ends the wait.
+		if (await session.run(() => !window.beforeReload && Boolean(window.app?.workspace?.layoutReady)).catch(() => false)) {
+			return;
+		}
+		await sleep(200);
+	}
+	throw new Error(`Obsidian did not load the vault in ${START_TIMEOUT_MS / 1000} s`);
+}
+
 /** Stores a made-up account and reloads the app, because Sync does nothing without an account. */
 async function signIn(session) {
-	await session.run(() => localStorage.setItem('obsidian-account', JSON.stringify({ email: 'demo@example.com', name: 'Demo', token: 'demo' })));
+	await appLoaded(session);
 	await session.run(() => {
+		localStorage.setItem('obsidian-account', JSON.stringify({ email: 'demo@example.com', name: 'Demo', token: 'demo' }));
 		window.beforeReload = true;
 	});
 	await session.send('Page.reload');
-	const deadline = Date.now() + START_TIMEOUT_MS;
-	while (Date.now() < deadline) {
-		await sleep(200);
-		const ready = await session.run(() => !window.beforeReload && Boolean(window.app?.workspace?.layoutReady)).catch(() => false);
-		if (ready) {
-			return;
-		}
-	}
-	throw new Error('Obsidian did not load again after the sign-in');
+	await appLoaded(session);
 }
 
 /** Runs in the app: replaces the Sync server connection with a simulated one. */
@@ -158,7 +164,7 @@ async function installServer() {
 		Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 	const versions = [];
 	const history = (path) => versions.filter((version) => version.path === path).reverse();
-	const h = (window.harness = { sync, historyFails: false, pullMs: 150, versions });
+	const h = (window.harness = { sync, connected: true, historyFails: false, pullMs: 150, versions });
 	const add = async (path, data, device) => {
 		const now = Date.now();
 		const version = { uid: versions.length + 1, path, size: data.byteLength, hash: await hash(data), ctime: now, mtime: now, folder: false, deleted: false, device, data };
@@ -171,7 +177,7 @@ async function installServer() {
 		perFileMax: 1e8,
 		lastNetworkRequestTs: 0,
 		hasConnection: () => true,
-		isConnected: () => true,
+		isConnected: () => h.connected,
 		isConnecting: () => false,
 		disconnect() {},
 		pull: (uid) => queued(async () => {
@@ -320,6 +326,18 @@ const SCENARIOS = [
 			h.historyFails = false;
 		},
 		check: (run) => (openedAt(run) >= run.syncedAt - 400 && run.end.editing ? undefined : `opened at ${openedAt(run)} ms`),
+	},
+	{
+		name: 'Sync connects after the start: opens soon after the connection',
+		action: async (h) => {
+			await h.changeOthers(25);
+			h.connected = false;
+			await h.restartGate();
+			await new Promise((done) => setTimeout(done, 600));
+			h.connected = true;
+			h.sync.log('Connection successful. Detecting changes...');
+		},
+		check: (run) => (openedAt(run) > 500 && openedAt(run) < 1200 ? undefined : `opened at ${openedAt(run)} ms`),
 	},
 	{
 		name: 'another note opened during the sync: opens after its own check',
