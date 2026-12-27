@@ -20,6 +20,7 @@ npm ci
 | `npm run build`   | Type-checks the code and builds a minified `main.js`.           |
 | `npm run lint`    | Runs ESLint with the Obsidian plugin rules.                     |
 | `npm test`        | Runs the unit tests with Vitest.                                |
+| `npm run verify:app` | Builds the plugin and checks the lock rules in a real, separate Obsidian app. |
 | `npm version <x>` | Sets the version in `package.json`, `manifest.json` and `versions.json`. |
 
 ## Code layout
@@ -33,6 +34,7 @@ npm ci
 | `src/mode-memory.ts`    | Remembers the mode of each note before a lock, for the restore after it. |
 | `src/resume-detector.ts` | Decides which window focus events count as a resume on mobile.        |
 | `src/sync-status.ts`    | Reads the internal Sync state. Checks every member and never throws.    |
+| `src/note-version.ts`   | Asks the Sync server if the open note is the latest version, and decides when to ask again. |
 | `src/log-entry.ts`      | Classifies Sync log messages by direction and file path.                |
 | `src/diagnostics.ts`    | Ring buffer of gate inputs and decisions for the diagnostic log.        |
 | `src/settings-model.ts` | Settings data, defaults, validation and conversion to gate options.     |
