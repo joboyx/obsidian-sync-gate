@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-sync-gate",
-	"version": "0.1.2",
+	"version": "0.2.0",
 	"description": "Blocks note editing until Sync has pulled in changes from other devices.",
 	"main": "main.js",
 	"type": "module",
@@ -11,6 +11,7 @@
 		"check": "npm run lint && npm test && npm run build",
 		"lint": "eslint .",
 		"test": "vitest run",
+		"verify:app": "npm run build && node scripts/verify-in-app.mjs",
 		"version": "node version-bump.mjs && git add manifest.json versions.json"
 	},
 	"keywords": [

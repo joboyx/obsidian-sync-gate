@@ -9,6 +9,7 @@ export default defineConfig(
 		'coverage',
 		'esbuild.config.mjs',
 		'version-bump.mjs',
+		'scripts/verify-in-app.mjs',
 		'versions.json',
 		'main.js',
 		'package.json',

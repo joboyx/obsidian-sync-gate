@@ -3,7 +3,7 @@
  * The plugin feeds events in and reads the resulting GateState.
  */
 
-import { classifyLogEntry, FULLY_SYNCED_MESSAGE, isFullySyncedEntry } from './log-entry';
+import { classifyLogEntry, FULLY_SYNCED_MESSAGE, isFullySyncedEntry, isIncomingChange } from './log-entry';
 import type { SyncSnapshot, SyncState } from './sync-status';
 
 /**
@@ -26,6 +26,7 @@ export type LockReason = 'startup' | 'resume' | 'reconnect';
  * - `idle`: no lock happened yet, or a lock ended because Sync was paused or unreadable, and Sync runs again.
  * - `fully-synced`: Sync reported a fresh "Fully synced".
  * - `download-complete`: the download for the locked note ended.
+ * - `note-current`: the server confirmed that this device has the latest version of the note.
  * - `quiet`: Sync stayed synced with no activity for the quiet time.
  * - `edit-anyway`: the user ended the lock.
  * - `offline`: the device or the Sync server connection is offline.
@@ -38,6 +39,7 @@ export type GateReason =
 	| 'idle'
 	| 'fully-synced'
 	| 'download-complete'
+	| 'note-current'
 	| 'quiet'
 	| 'edit-anyway'
 	| 'offline'
@@ -50,6 +52,8 @@ export type GateReason =
  *
  * - A `snapshot` event carries `networkOnline`, the network state of the device (for example `navigator.onLine`).
  * - A `log-entry` event carries `openPaths`, the paths of all notes that are open in an editor.
+ * - A `note-current` event tells that the server confirmed the latest version of the note at `path`.
+ *   `lockId` is the {@link Gate.lockId} at the time of the question.
  * - A `rename` event tells that a file or folder moved from `from` to `to`.
  */
 export type GateEvent =
@@ -57,6 +61,7 @@ export type GateEvent =
 	| { type: 'snapshot'; snapshot: SyncSnapshot; networkOnline: boolean; at: number }
 	| { type: 'log-entry'; entry: unknown; openPaths?: readonly string[]; at: number }
 	| { type: 'tick'; at: number }
+	| { type: 'note-current'; path: string; lockId: number }
 	| { type: 'rename'; from: string; to: string }
 	| { type: 'edit-anyway' };
 
@@ -64,7 +69,8 @@ export type GateEvent =
  * What the lock covers.
  *
  * - `none`: nothing is locked.
- * - `vault`: every note is locked until Sync confirms it is up to date.
+ * - `vault`: every note is locked until Sync confirms it is up to date, except the notes in
+ *   {@link GateState.currentPaths}.
  * - `note`: only `notePath` is locked while Sync brings in a change for it.
  */
 export type LockScope = 'none' | 'vault' | 'note';
@@ -95,6 +101,11 @@ export interface GateState {
 	 * The locked note when `scope` is `note`.
 	 */
 	notePath?: string;
+	/**
+	 * Notes that are open for editing during a vault lock, because the server confirmed
+	 * that this device has their latest version. Missing when there are none.
+	 */
+	currentPaths?: readonly string[];
 	/**
 	 * Banner to show. Always `none` while `locked` is true.
 	 */
@@ -143,6 +154,8 @@ export type GateCoverage = { kind: 'all-notes' } | { kind: 'single-note'; notePa
  * - A vault lock (startup, resume, reconnect) ends on a fresh "Fully synced":
  *   Sync must report a state other than synced after the lock and then synced again,
  *   or a new "Fully synced" log entry must arrive.
+ * - During a vault lock, a note opens on its own when the server confirms its latest version.
+ *   It locks again when another change for it arrives.
  * - A lock also ends when Sync stays synced with no activity for the quiet time,
  *   because Sync does not always start a new round.
  * - A download or merge for the open note locks that note until the transfer ends.
@@ -158,6 +171,8 @@ export type GateCoverage = { kind: 'all-notes' } | { kind: 'single-note'; notePa
 export class Gate {
 	private scope: LockScope = 'none';
 	private notePath: string | undefined = undefined;
+	private currentPaths: readonly string[] = [];
+	private vaultLocks = 0;
 	private pendingLock: LockReason | undefined = undefined;
 	// True after "Edit anyway" while Sync is paused. Stops the lock that the end of
 	// the pause would start, until Sync runs again once.
@@ -180,6 +195,14 @@ export class Gate {
 	constructor(private options: GateOptions) {}
 
 	/**
+	 * Id of the newest vault lock. Each new vault lock gets a new id, so a late answer
+	 * for an earlier lock cannot open a note.
+	 */
+	get lockId(): number {
+		return this.vaultLocks;
+	}
+
+	/**
 	 * Current output of the gate.
 	 */
 	get state(): GateState {
@@ -195,6 +218,9 @@ export class Gate {
 		};
 		if (this.scope === 'note' && this.notePath !== undefined) {
 			state.notePath = this.notePath;
+		}
+		if (this.currentPaths.length > 0) {
+			state.currentPaths = this.currentPaths;
 		}
 		return state;
 	}
@@ -225,6 +251,11 @@ export class Gate {
 				break;
 			case 'tick':
 				this.advanceClock(event.at);
+				break;
+			case 'note-current':
+				if (this.scope === 'vault' && event.lockId === this.vaultLocks && !this.currentPaths.includes(event.path)) {
+					this.currentPaths = [...this.currentPaths, event.path];
+				}
 				break;
 			case 'rename':
 				this.onRename(event.from, event.to);
@@ -311,6 +342,9 @@ export class Gate {
 		if (this.scope === 'note' && this.notePath !== undefined) {
 			this.notePath = renamedPath(this.notePath, from, to) ?? this.notePath;
 		}
+		if (this.currentPaths.length > 0) {
+			this.currentPaths = this.currentPaths.map((path) => renamedPath(path, from, to) ?? path);
+		}
 	}
 
 	private onLogEntry(entry: unknown, openPaths: readonly string[], at: number): void {
@@ -325,11 +359,14 @@ export class Gate {
 			}
 			return;
 		}
+		const { direction, path, done } = classifyLogEntry(entry);
 		if (this.scope === 'vault') {
+			if (path !== undefined && this.currentPaths.includes(path) && isIncomingChange(entry)) {
+				this.currentPaths = this.currentPaths.filter((current) => current !== path);
+			}
 			return;
 		}
-		const { direction, path } = classifyLogEntry(entry);
-		const incoming = direction === 'download' || direction === 'merge';
+		const incoming = !done && (direction === 'download' || direction === 'merge');
 		if (incoming && path !== undefined && openPaths.includes(path)) {
 			if (this.scope !== 'note' || this.notePath !== path) {
 				this.lock('note', 'incoming-change', at, path);
@@ -337,8 +374,9 @@ export class Gate {
 			// A repeated download of the locked note keeps the progress toward the unlock.
 			return;
 		}
-		if (this.scope === 'note' && direction === 'download' && path === undefined) {
-			// "Download complete": the transfer for the locked note ended.
+		const ended = done && (direction === 'download' || direction === 'merge');
+		if (this.scope === 'note' && ended && (path === undefined || path === this.notePath)) {
+			// The transfer or merge for the locked note ended. Older app versions do not name the file.
 			this.release('download-complete');
 		}
 	}
@@ -355,6 +393,7 @@ export class Gate {
 			this.offline = true;
 			return;
 		}
+		this.vaultLocks += 1;
 		this.lock('vault', reason, at);
 		// A Sync disconnect that started before the lock (for example while the app was
 		// in the background) gets a new grace time.
@@ -365,6 +404,7 @@ export class Gate {
 	private lock(scope: 'vault' | 'note', reason: GateReason, at: number, notePath?: string): void {
 		this.scope = scope;
 		this.notePath = notePath;
+		this.currentPaths = [];
 		this.lockReason = reason;
 		this.sawNotSynced = false;
 		this.lastProgressAt = at;
@@ -374,6 +414,7 @@ export class Gate {
 	private release(reason: GateReason): void {
 		this.scope = 'none';
 		this.notePath = undefined;
+		this.currentPaths = [];
 		this.sawNotSynced = false;
 		this.openReason = reason;
 	}
@@ -476,5 +517,20 @@ export function isNoteLocked(state: GateState, path: string | undefined, coverag
 	if (!state.locked || !isNoteCovered(path, coverage)) {
 		return false;
 	}
-	return state.scope === 'vault' || state.notePath === path;
+	return state.scope === 'vault' ? !isCurrentNote(state, path) : state.notePath === path;
+}
+
+/**
+ * Gets the gate state as one note sees it. A note that the server confirmed during a vault lock
+ * is open, so the UI must not show the lock for it.
+ */
+export function noteState(state: GateState, path: string | undefined): GateState {
+	if (!isCurrentNote(state, path)) {
+		return state;
+	}
+	return { locked: false, scope: 'none', banner: 'none', slow: false, connecting: false, reason: 'note-current' };
+}
+
+function isCurrentNote(state: GateState, path: string | undefined): boolean {
+	return path !== undefined && (state.currentPaths ?? []).includes(path);
 }

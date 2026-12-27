@@ -35,6 +35,20 @@ export function log(info: string, at: number, open?: string | readonly string[])
 }
 
 /**
+ * Builds a log-entry event that names the file in the `file` field, as current app versions do.
+ */
+export function fileLog(info: string, file: string, at: number, openPaths: readonly string[] = []): GateEvent {
+	return { type: 'log-entry', entry: { info, file }, openPaths, at };
+}
+
+/**
+ * Builds a note-current event: the server confirmed the note for the vault lock `lockId`.
+ */
+export function noteCurrent(path: string, lockId = 1): GateEvent {
+	return { type: 'note-current', path, lockId };
+}
+
+/**
  * Builds a rename event.
  */
 export function rename(from: string, to: string): GateEvent {

@@ -30,20 +30,21 @@
   <a href="#faq">FAQ</a>
 </p>
 
-![A locked note, "Weekly plan", on desktop. A dimmed layer covers the note. A card in the center shows a sync icon, the title "Waiting for Sync", the text "Getting changes from your other devices. Editing opens when Sync finishes." and an "Edit anyway" button. The status bar shows a lock icon and "Locked".](docs/images/desktop-locked.png)
+![A locked note, "Weekly plan", on desktop. A dimmed layer covers the note. A card in the center shows a sync icon, the title "Waiting for Sync", the text "Checking for changes from your other devices. Editing opens when this note is up to date." and an "Edit anyway" button. The status bar shows a lock icon and "Locked".](docs/images/desktop-locked.png)
 
 > **Status: early development.** The lock rules, the Sync status reader and the editor lock are in place. Test the plugin on your devices before you rely on it.
 
 ## Features
 
-- **Locks at the risky moments.** When the app opens, when a phone or tablet comes back from the background, and when the network returns, Sync Gate locks all notes until Sync reports a new "Fully synced".
+- **Locks at the risky moments.** When the app opens, when a phone or tablet comes back from the background, and when the network returns, Sync Gate locks your notes until they are up to date.
+- **Opens your note first.** Sync Gate asks the Sync server for the latest version of the open note. When this device has it, the note opens at once, while Sync still downloads the other notes.
 - **One-note lock for incoming changes.** When a change from another device arrives for the open note, only that note locks until the download ends. Your own uploads and changes to other notes do not lock.
 - **Never stuck.** **Edit anyway** always ends the lock. A lock also ends when Sync stays up to date with no activity for 15 seconds, and the button becomes prominent when Sync shows no progress for 20 seconds.
 - **Offline and pause aware.** When the device is offline or Sync is paused, Sync Gate does not lock and shows a banner instead.
 - **Fails open.** When an app update changes the internal Sync API and Sync Gate cannot read the Sync state, it does not lock and shows a warning.
 - **Desktop and mobile.** A status bar item on desktop and a status icon in the note header on phones and tablets show the gate state, in your theme's colors and icons.
 - **All notes or one note.** Protect the whole vault, or only one note that you edit on more than one device. The slow-sync, quiet and connection wait times are settings.
-- **Private.** No network calls and no telemetry. The optional diagnostic log holds states and Sync member names only, never note names or note text.
+- **Private.** No telemetry, and no network calls of its own. The version question goes through the core Sync plugin and its connection. The optional diagnostic log holds states and Sync member names only, never note names or note text.
 
 ## Screenshots
 
@@ -59,7 +60,7 @@ On a phone, the status icon in the note header shows the gate state: editing ope
 
 ## Why
 
-Obsidian Sync needs a few seconds to pull in changes after the app opens or comes back from the background. If you type during that time, Sync must merge two versions of the same note. The merge can duplicate or lose text. Sync Gate makes you wait until Sync confirms that your vault is up to date.
+Obsidian Sync needs a few seconds to pull in changes after the app opens or comes back from the background. If you type during that time, Sync must merge two versions of the same note. The merge can duplicate or lose text. Sync Gate makes you wait until the note you want to edit is up to date.
 
 ## How it works
 
@@ -67,13 +68,15 @@ Sync Gate reads the state of the core Sync plugin and its activity log. It locks
 
 | Rule | When                                                | What Sync Gate does                                                                                                         |
 | ---- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| R1   | The app opens, or a phone or tablet app comes back from the background | Locks all notes. Unlocks on a new "Fully synced": Sync must show another state first, or log a new "Fully synced" entry. |
+| R1   | The app opens, or a phone or tablet app comes back from the background | Locks all notes. Opens each open note when the Sync server confirms that this device has its latest version. Opens all notes on a new "Fully synced": Sync must show another state first, or log a new "Fully synced" entry. |
 | R2   | A change from another device arrives for an open note | Locks only that note until the download ends.                                                                             |
 | R3   | A change arrives for a different note               | Does not lock.                                                                                                              |
 | R4   | This device uploads a change                        | Does not lock.                                                                                                              |
 | R5   | The device is offline                               | Does not lock. Shows an offline banner. See [Offline](#offline).                                                            |
 | R6   | The network comes back                              | Locks all notes, as in R1.                                                                                                  |
 | R7   | Sync shows no progress for 20 seconds               | Makes "Edit anyway" prominent.                                                                                              |
+
+When the open note has a newer version on the server, it stays locked until that version arrives. When a note that opened early changes again on another device, it locks again. When Sync Gate gets no answer about a note, the note waits for "Fully synced".
 
 A lock also ends when Sync stays "Fully synced" with no activity for 15 seconds. Sync does not always start a new round after the app opens, and this rule prevents a lock that never ends.
 
@@ -158,7 +161,7 @@ All times must be whole numbers greater than 0.
 
 ### How do I stop Obsidian Sync conflicts when I edit on my phone?
 
-Install Sync Gate on every device that edits the vault. When the app opens or comes back from the background, Sync Gate locks your notes until Sync confirms that it is up to date, so you do not type while Sync still downloads changes. Sync Gate knows only what Sync on this device reports; see [Limitations](#limitations).
+Install Sync Gate on every device that edits the vault. When the app opens or comes back from the background, Sync Gate locks each note until Sync confirms that it is up to date, so you do not type in a note that still waits for changes. Sync Gate knows only what Sync on this device reports; see [Limitations](#limitations).
 
 ### Does Sync Gate work with Obsidian Git, iCloud or Syncthing?
 

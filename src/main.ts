@@ -1,9 +1,10 @@
 import { apiVersion, MarkdownView, normalizePath, Notice, Platform, Plugin } from 'obsidian';
 import { describeShape, diagnosticFileName, DiagnosticLog } from './diagnostics';
 import { EditorLock, StatusBarIndicator } from './editor-lock';
-import { Gate, renamedPath, type GateEvent, type GateState } from './gate';
+import { Gate, isNoteCovered, noteState, renamedPath, type GateEvent, type GateState } from './gate';
 import { indicatorView, statusText } from './gate-view';
-import { classifyLogEntry, FULLY_SYNCED_MESSAGE } from './log-entry';
+import { classifyLogEntry, FULLY_SYNCED_MESSAGE, isIncomingChange } from './log-entry';
+import { appliedVersion, NoteChecker, readNoteVersion } from './note-version';
 import { ResumeDetector } from './resume-detector';
 import { SyncGateSettingTab } from './settings';
 import { DEFAULT_SETTINGS, loadSettings, toGateCoverage, toGateOptions, type SyncGateSettings } from './settings-model';
@@ -14,6 +15,9 @@ const POLL_INTERVAL_MS = 1000;
 
 // On resume, mobile apps fire visibilitychange and focus close together. Count them as one resume.
 const RESUME_DEBOUNCE_MS = 2000;
+
+// Time in milliseconds before a note version check without an answer runs again.
+const NOTE_CHECK_RETRY_MS = 2000;
 
 const DIAGNOSTICS_FOLDER = 'Sync Gate diagnostics';
 
@@ -35,6 +39,17 @@ export default class SyncGatePlugin extends Plugin {
 	private lastSnapshotKey = '';
 	private lastResumeAt = Number.NEGATIVE_INFINITY;
 	private readonly resumeDetector = new ResumeDetector();
+	private readonly noteChecker = new NoteChecker({
+		check: (path) => readNoteVersion(findSyncInstance(this.app), path),
+		applied: (path) => appliedVersion(findSyncInstance(this.app), path),
+		onResult: (path, lockId, version) => {
+			this.diagnostics.record(Date.now(), 'note-check', { version });
+			if (version === 'current') {
+				this.apply({ type: 'note-current', path, lockId });
+			}
+		},
+		retryMs: NOTE_CHECK_RETRY_MS,
+	});
 
 	/**
 	 * Loads settings, sets up the UI and starts to watch Sync once the workspace is ready.
@@ -53,12 +68,12 @@ export default class SyncGatePlugin extends Plugin {
 		});
 		if (!Platform.isMobile) {
 			this.statusBar = new StatusBarIndicator(this.addStatusBarItem(), () => this.showStatus());
-			this.statusBar.update(indicatorView(this.state));
+			this.updateStatusBar();
 		}
 
-		this.registerEvent(this.app.workspace.on('file-open', () => this.editorLock?.refresh()));
-		this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.editorLock?.refresh()));
-		this.registerEvent(this.app.workspace.on('layout-change', () => this.editorLock?.refresh()));
+		this.registerEvent(this.app.workspace.on('file-open', () => this.onNotesChanged()));
+		this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.onNotesChanged()));
+		this.registerEvent(this.app.workspace.on('layout-change', () => this.onNotesChanged()));
 
 		this.app.workspace.onLayoutReady(() => this.start());
 	}
@@ -69,6 +84,9 @@ export default class SyncGatePlugin extends Plugin {
 	onunload(): void {
 		this.reader?.detach();
 		this.editorLock?.destroy();
+		// A version check can still be running. Its answer must not show the lock again.
+		this.editorLock = undefined;
+		this.statusBar = undefined;
 	}
 
 	/**
@@ -140,6 +158,37 @@ export default class SyncGatePlugin extends Plugin {
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => this.onRename(oldPath, file.path)));
 	}
 
+	/**
+	 * Applies the gate state when notes open, close or change mode.
+	 */
+	private onNotesChanged(): void {
+		this.editorLock?.refresh();
+		this.updateStatusBar();
+		this.checkOpenNotes(performance.now());
+	}
+
+	/**
+	 * During a vault lock, asks the server about the open notes, so an up-to-date note
+	 * opens before the rest of the vault finishes.
+	 */
+	private checkOpenNotes(at: number): void {
+		if (!this.reader || this.state.scope !== 'vault') {
+			return;
+		}
+		const coverage = toGateCoverage(this.settings);
+		const current = this.state.currentPaths ?? [];
+		const paths = this.openNotePaths().filter((path) => isNoteCovered(path, coverage) && !current.includes(path));
+		this.noteChecker.request(paths, this.gate.lockId, at);
+	}
+
+	private updateStatusBar(): void {
+		this.statusBar?.update(indicatorView(this.activeNoteState()));
+	}
+
+	private activeNoteState(): GateState {
+		return noteState(this.state, this.app.workspace.getActiveFile()?.path);
+	}
+
 	private onResume(source: string): void {
 		if (this.settings.lockOnResumeMobileOnly && !Platform.isMobile) {
 			return;
@@ -172,6 +221,10 @@ export default class SyncGatePlugin extends Plugin {
 	private onSyncEvent(event: SyncEventName, entry: unknown): void {
 		const at = performance.now();
 		if (event === 'new-log' && entry !== undefined) {
+			const { path } = classifyLogEntry(entry);
+			if (path !== undefined && isIncomingChange(entry)) {
+				this.noteChecker.forget(path);
+			}
 			this.apply({ type: 'log-entry', entry, openPaths: this.openNotePaths(), at });
 		}
 		this.applySnapshot(at);
@@ -199,6 +252,7 @@ export default class SyncGatePlugin extends Plugin {
 			return;
 		}
 		this.apply({ type: 'snapshot', snapshot: this.reader.read(), networkOnline: navigator.onLine, at });
+		this.checkOpenNotes(at);
 	}
 
 	private apply(event: GateEvent): void {
@@ -215,7 +269,7 @@ export default class SyncGatePlugin extends Plugin {
 			console.debug('[sync-gate]', event.type, state);
 		}
 		this.editorLock?.update(state);
-		this.statusBar?.update(indicatorView(state));
+		this.updateStatusBar();
 	}
 
 	/**
@@ -247,6 +301,7 @@ export default class SyncGatePlugin extends Plugin {
 			case 'edit-anyway':
 				this.diagnostics.record(at, 'edit-anyway');
 				break;
+			case 'note-current':
 			case 'rename':
 			case 'tick':
 				break;
@@ -254,7 +309,7 @@ export default class SyncGatePlugin extends Plugin {
 	}
 
 	private showStatus(): void {
-		new Notice(statusText(this.state));
+		new Notice(statusText(this.activeNoteState()));
 	}
 
 	private async saveDiagnosticLog(): Promise<void> {
@@ -287,6 +342,7 @@ function sameState(a: GateState, b: GateState): boolean {
 		a.locked === b.locked &&
 		a.scope === b.scope &&
 		a.notePath === b.notePath &&
+		a.currentPaths === b.currentPaths &&
 		a.banner === b.banner &&
 		a.slow === b.slow &&
 		a.connecting === b.connecting &&
@@ -298,6 +354,7 @@ function describeState(state: GateState): Record<string, unknown> {
 	return {
 		locked: state.locked,
 		scope: state.scope,
+		currentNotes: state.currentPaths?.length ?? 0,
 		banner: state.banner,
 		slow: state.slow,
 		connecting: state.connecting,

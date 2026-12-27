@@ -1,6 +1,6 @@
 ---
 name: syncgate-verify
-description: Verifies a change to Sync Gate. Runs lint, tests and the production build, then loads the build in a test vault with Obsidian Sync and checks each lock scenario against its pass rule. Use after a behavior change, before a release, or when asked to prove that the lock works.
+description: Verifies a change to Sync Gate. Runs lint, tests and the production build, runs the lock scenarios in a real, separate Obsidian app, then lists the device scenarios with their pass rules. Use after a behavior change, before a release, or when asked to prove that the lock works.
 ---
 
 # syncgate-verify
@@ -18,21 +18,33 @@ npm run check          # lint, unit tests, type-check and production build
 
 Both must exit 0. Lint warnings do not block; report new ones.
 
-## 2. Load the build in a test vault
+## 2. Lock scenarios in a real app
 
-Use a test vault with Obsidian Sync connected to a test remote vault, and a second device (or a second app window on another computer) on the same remote vault. Never use a real vault.
+```sh
+npm run verify:app     # add: -- --shots <folder>   to save screenshots
+```
+
+An agent can run this alone, in about 30 seconds. It needs Obsidian on this computer. It starts a second Obsidian with a throwaway profile and vault and no network, so it never touches a real vault or account. The app's own Sync code runs; only the server is simulated. It must exit 0 with `pass` on every line. Each line gives the time when the note opened and the time when all notes were synced.
+
+Run the released version as a control with `node scripts/verify-in-app.mjs --plugin <folder with the release files>`.
+
+When the script stops because the internal Sync API changed, the plugin needs a check against that app version too.
+
+## 3. Load the build in a test vault
+
+This step and the next one prove what the simulated server cannot: the real server, and phones. Use a test vault with Obsidian Sync connected to a test remote vault, and a second device (or a second app window on another computer) on the same remote vault. Never use a real vault.
 
 1. Copy `main.js`, `manifest.json` and `styles.css` into `<test vault>/.obsidian/plugins/sync-gate/`.
 2. Reload the app and turn on **Sync Gate** in **Settings → Community plugins**.
 3. Turn on **Debug logging** in the plugin settings. Lock decisions then show in the developer console, and the command **Save diagnostic log** saves the last gate inputs and decisions as a note in the folder `Sync Gate diagnostics`.
 
-## 3. Scenarios
+## 4. Scenarios on devices
 
 The ids match the rules table in `README.md` § How it works. A human runs the steps on the devices; an agent can run step 1, copy the files and read the diagnostic log note.
 
 | #   | Scenario                     | Steps                                                                     | Pass when                                                                                                   |
 | --- | ---------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 1   | Lock at app start (R1)       | Restart the app with a note open                                          | The note switches to Reading view with the "Waiting for Sync" card; it unlocks after Sync shows "Fully synced" |
+| 1   | Lock at app start (R1)       | Change many notes on the second device, then restart the app with an unchanged note open | The note switches to Reading view with the "Waiting for Sync" card; it unlocks while Sync still downloads the other notes, and the log has `note-check` with `current` |
 | 2   | Edit anyway                  | During scenario 1, select **Edit anyway**                                 | The card goes away and the note goes back to its earlier mode                                               |
 | 3   | Incoming change (R2)         | Edit the open note on the second device                                   | Only that note locks with "Updating from another device", then unlocks when the download ends               |
 | 4   | Change to another note (R3)  | Edit a note on the second device that is not open here                    | No lock                                                                                                     |

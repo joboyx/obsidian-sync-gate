@@ -14,6 +14,7 @@ User docs are in `README.md`. Contributor docs are in `CONTRIBUTING.md`.
 | `src/mode-memory.ts`     | Remembers the mode of each note before a lock, for the restore after it                       |
 | `src/resume-detector.ts` | Decides which window focus events count as a resume on mobile                                 |
 | `src/sync-status.ts`     | Reads the internal Sync state and log; checks every member and never throws                   |
+| `src/note-version.ts`    | Asks the Sync server if the open note is the latest version, and decides when to ask again    |
 | `src/log-entry.ts`       | Classifies Sync log messages by direction and file path                                       |
 | `src/diagnostics.ts`     | Ring buffer of gate inputs and decisions for the diagnostic log                               |
 | `src/settings-model.ts`  | Settings data, defaults, validation and conversion to gate options                            |
@@ -24,9 +25,11 @@ User docs are in `README.md`. Contributor docs are in `CONTRIBUTING.md`.
 | `versions.json`          | Map of plugin version to `minAppVersion`                                                      |
 | `version-bump.mjs`       | `npm version` hook: writes the new version to `manifest.json` and `versions.json`             |
 | `docs/demo/`             | HTML sources of the README illustrations; `docs/images/` holds the rendered PNG files         |
+| `scripts/setup.sh`       | Prepares a checkout; `--check` only reports if it is ready                                    |
+| `scripts/verify-in-app.mjs` | Runs the lock scenarios in a real, separate Obsidian app with a simulated Sync server      |
 | `scripts/tag-release.sh` | Release step of CI: picks the next free `X.Y.Z`, commits the version bump, tags               |
 | `.github/workflows/`     | `ci.yml` (checks, then the release gate on `main`) and `release.yml` (called by the gate)     |
-| `.agents/skills/`        | Repo skills `syncgate-verify` and `syncgate-release` (`.claude/skills` links here)            |
+| `.agents/skills/`        | Repo skills `syncgate-setup`, `syncgate-verify` and `syncgate-release` (`.claude/skills` links here)            |
 
 `main.js` is build output. It is a release asset and is not committed.
 
@@ -36,11 +39,12 @@ Run from the repo root with the Node.js version in `.nvmrc`.
 
 | Task                            | Command                                  |
 | ------------------------------- | ---------------------------------------- |
-| Install dependencies            | `npm ci`                                 |
+| Prepare a checkout              | `scripts/setup.sh` (`--check`: report only) |
 | Full gate (CI)                  | `npm run check` (lint, test and build)   |
 | Lint (Obsidian plugin rules)    | `npm run lint`                           |
 | Unit tests                      | `npm test`                               |
 | Type-check and production build | `npm run build`                          |
+| Lock scenarios in a real app    | `npm run verify:app`                     |
 | Watch build for a dev vault     | `npm run dev`                            |
 | Raise the minor or major version | `npm version X.Y.0 --no-git-tag-version` |
 
@@ -58,7 +62,8 @@ CI (`.github/workflows/ci.yml`) runs `npm ci` and `npm run check` in the job `ch
 - Pure logic goes in a module with unit tests. Lock rule tests are tables: one row per case, with literal expected states.
 - The Sync plugin API is internal and undocumented. Read it defensively in `src/sync-status.ts`: check each member, never throw, and report `unavailable` when a member is missing.
 - A new Obsidian API call must exist in `minAppVersion`. Check the `@since` tag in `node_modules/obsidian/obsidian.d.ts`, and raise `minAppVersion` in `manifest.json`, `versions.json` and the README requirements when the API is newer.
-- No network calls, no telemetry, no writes outside the vault. The diagnostic log holds states and member names only, never note names or note text.
+- `src/note-version.ts` only reads from Sync. Never change the Sync queue, files list or state from the plugin.
+- No network calls except the note version request through the core Sync plugin, no telemetry, no writes outside the vault. The diagnostic log holds states and member names only, never note names or note text.
 - UI text uses sentence case and the theme's colors, fonts and icons.
 - Use made-up names only in examples, fixtures, tests and docs: vault `Demo vault`, notes `Weekly plan`, `Shopping list`, `Ideas`. Never paste real vault content or real file paths.
 - Every exported function, type and constant has a JSDoc block.
@@ -76,5 +81,6 @@ A change is done when:
 
 ## Skills
 
+- `syncgate-setup` (`.agents/skills/syncgate-setup/SKILL.md`): prepare a fresh clone or worktree and check that it is ready.
 - `syncgate-verify` (`.agents/skills/syncgate-verify/SKILL.md`): run the checks, load the build in a test vault and prove each lock scenario. Run it after a behavior change.
 - `syncgate-release` (`.agents/skills/syncgate-release/SKILL.md`): how a merge to `main` releases a version, how to ship a minor or major version, and how to watch a release.
