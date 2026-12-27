@@ -4,7 +4,7 @@ import { EditorLock, StatusBarIndicator } from './editor-lock';
 import { Gate, isNoteCovered, noteState, renamedPath, type GateEvent, type GateState } from './gate';
 import { indicatorView, statusText } from './gate-view';
 import { classifyLogEntry, FULLY_SYNCED_MESSAGE, isIncomingChange } from './log-entry';
-import { appliedVersion, NoteChecker, readNoteVersion } from './note-version';
+import { appliedVersion, canCheckVersions, NoteChecker, readNoteVersion } from './note-version';
 import { ResumeDetector } from './resume-detector';
 import { SyncGateSettingTab } from './settings';
 import { DEFAULT_SETTINGS, loadSettings, toGateCoverage, toGateOptions, type SyncGateSettings } from './settings-model';
@@ -173,6 +173,11 @@ export default class SyncGatePlugin extends Plugin {
 	 */
 	private checkOpenNotes(at: number): void {
 		if (!this.reader || this.state.scope !== 'vault') {
+			return;
+		}
+		if (!canCheckVersions(findSyncInstance(this.app))) {
+			// A question now would fail and wait for the retry time. The connection itself
+			// sends a Sync event, and that event runs this check again at once.
 			return;
 		}
 		const coverage = toGateCoverage(this.settings);

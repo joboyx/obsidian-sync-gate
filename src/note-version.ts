@@ -28,6 +28,19 @@ export function appliedVersion(sync: unknown, path: string): number | undefined 
 }
 
 /**
+ * Tells if Sync has an open server connection, so a version check can get an answer. Never throws.
+ */
+export function canCheckVersions(sync: unknown): boolean {
+	try {
+		const server = member(sync, 'server');
+		const isConnected = member(server, 'isConnected');
+		return typeof isConnected === 'function' && (isConnected as () => unknown).call(server) === true;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Asks the Sync server for the latest version of one note and compares it with the version on this device.
  *
  * Asks only over an open server connection, so it never starts one. Every failure gives `unknown`,
@@ -35,13 +48,8 @@ export function appliedVersion(sync: unknown, path: string): number | undefined 
  */
 export async function readNoteVersion(sync: unknown, path: string): Promise<NoteVersion> {
 	try {
-		const server = member(sync, 'server');
-		const isConnected = member(server, 'isConnected');
 		const getHistory = member(sync, 'getHistory');
-		if (typeof isConnected !== 'function' || typeof getHistory !== 'function' || !isObject(member(sync, 'serverFiles'))) {
-			return 'unknown';
-		}
-		if ((isConnected as () => unknown).call(server) !== true) {
+		if (typeof getHistory !== 'function' || !isObject(member(sync, 'serverFiles')) || !canCheckVersions(sync)) {
 			return 'unknown';
 		}
 		const history: unknown = await (getHistory as (path: string, last: null) => unknown).call(sync, path, null);

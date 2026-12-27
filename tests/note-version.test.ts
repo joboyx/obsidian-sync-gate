@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appliedVersion, NoteChecker, readNoteVersion, type NoteVersion } from '../src/note-version';
+import { appliedVersion, canCheckVersions, NoteChecker, readNoteVersion, type NoteVersion } from '../src/note-version';
 
 const NOTE = 'Weekly plan.md';
 
@@ -58,6 +58,17 @@ describe('readNoteVersion', () => {
 		['the request fails', { ...syncWithNote({ applied: 7 }), getHistory: () => Promise.reject(new Error('Disconnected')) }],
 	])('gives unknown when %s', async (_label, sync) => {
 		expect(await readNoteVersion(sync, NOTE)).toBe('unknown');
+	});
+});
+
+describe('canCheckVersions', () => {
+	it.each<[string, unknown, boolean]>([
+		['an open connection', syncWithNote({}), true],
+		['a closed connection', syncWithNote({ connected: false }), false],
+		['no server yet', { server: null }, false],
+		['a missing Sync instance', undefined, false],
+	])('%s', (_label, sync, expected) => {
+		expect(canCheckVersions(sync)).toBe(expected);
 	});
 });
 

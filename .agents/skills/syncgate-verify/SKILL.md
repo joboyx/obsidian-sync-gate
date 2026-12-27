@@ -24,7 +24,7 @@ Both must exit 0. Lint warnings do not block; report new ones.
 npm run verify:app     # add: -- --shots <folder>   to save screenshots
 ```
 
-An agent can run this alone, in about 30 seconds. It needs Obsidian on this computer. It starts a second Obsidian with a throwaway profile and vault and no network, so it never touches a real vault or account. The app's own Sync code runs; only the server is simulated. It must exit 0 with `pass` on every line. Each line gives the time when the note opened and the time when all notes were synced.
+An agent can run this alone, in about a minute. It needs Obsidian on this computer. It starts a second Obsidian with a throwaway profile and vault and no network, so it never touches a real vault or account. The app's own Sync code runs; only the server is simulated. It must exit 0 with `pass` on every line. Each line gives the time when the note opened and the time when all notes were synced.
 
 Run the released version as a control with `node scripts/verify-in-app.mjs --plugin <folder with the release files>`.
 
