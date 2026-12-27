@@ -394,7 +394,12 @@ async function main() {
 	}
 	const root = mkdtempSync(join(tmpdir(), 'sync-gate-verify-'));
 	const profile = prepare(root, resolve(option('plugin') ?? REPO));
-	const child = spawn(bin, [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'], { stdio: 'ignore' });
+	const child = spawn(bin, [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'], {
+		stdio: 'ignore',
+		// Each Obsidian start replaces the socket of the `obsidian` command in the home folder.
+		// With its own home folder, this app leaves the socket of the user's app alone.
+		env: { ...process.env, HOME: root, XDG_RUNTIME_DIR: root },
+	});
 	try {
 		const session = await connect(profile);
 		await signIn(session);
