@@ -116,6 +116,7 @@ const REASONS: Record<GateReason, string> = {
 	idle: 'No lock is active.',
 	'fully-synced': 'Sync confirmed that your notes are up to date.',
 	'download-complete': 'Sync finished bringing in the change to the note.',
+	'note-current': 'Sync confirmed that this note is up to date. Other notes can still sync.',
 	quiet: 'Sync stayed up to date with no activity, so the lock ended.',
 	'edit-anyway': 'You chose to edit before Sync finished.',
 	offline: 'There is no connection to the Sync server.',
@@ -203,8 +204,8 @@ export function overlayView(state: GateState): OverlayView | undefined {
 		spin: true,
 		title: 'Waiting for Sync',
 		text: state.connecting
-			? 'Connecting to the Sync server. Editing opens when your notes are up to date.'
-			: 'Getting changes from your other devices. Editing opens when Sync finishes.',
+			? 'Connecting to the Sync server. Editing opens when this note is up to date.'
+			: 'Checking for changes from your other devices. Editing opens when this note is up to date.',
 		prominentEditAnyway: false,
 	};
 }

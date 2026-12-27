@@ -3,6 +3,7 @@ import {
 	Gate,
 	isNoteCovered,
 	isNoteLocked,
+	noteState,
 	renamedPath,
 	type GateBanner,
 	type GateCoverage,
@@ -11,7 +12,7 @@ import {
 	type GateReason,
 	type GateState,
 } from '../src/gate';
-import { editAnyway, log, networkDown, rename, snapshot, tick, trigger } from './builders';
+import { editAnyway, fileLog, log, networkDown, noteCurrent, rename, snapshot, tick, trigger } from './builders';
 
 const OPTIONS: GateOptions = { slowAfterMs: 20_000, quietUnlockMs: 15_000, connectGraceMs: 10_000 };
 
@@ -116,6 +117,28 @@ describe('Gate', () => {
 			vault('startup'),
 		],
 		['ends a note lock', [snapshot('synced', 0), log(`Downloading file ${INBOX}`, 1, INBOX), tick(15_001)], open('quiet')],
+	]);
+
+	cases('R1: a vault lock opens a note that the server confirmed', [
+		['opens only that note', [trigger('startup', 0), noteCurrent(INBOX)], vault('startup', { currentPaths: [INBOX] })],
+		['keeps it open while other notes sync', [trigger('startup', 0), noteCurrent(INBOX), snapshot('syncing', 1), fileLog('Downloading file', 'Other.md', 2)], vault('startup', { currentPaths: [INBOX] })],
+		['locks it again when another change is announced', [trigger('startup', 0), noteCurrent(INBOX), fileLog('Server pushed [Phone]', INBOX, 1)], vault('startup')],
+		['locks it again when a download starts', [trigger('startup', 0), noteCurrent(INBOX), fileLog('Downloading file', INBOX, 1)], vault('startup')],
+		['opens it again after a new confirmation', [trigger('startup', 0), noteCurrent(INBOX), fileLog('Server pushed [Phone]', INBOX, 1), noteCurrent(INBOX)], vault('startup', { currentPaths: [INBOX] })],
+		['an own upload keeps it open', [trigger('startup', 0), noteCurrent(INBOX), fileLog('Uploading file', INBOX, 1)], vault('startup', { currentPaths: [INBOX] })],
+		['a new lock drops the confirmation', [trigger('startup', 0), noteCurrent(INBOX), trigger('resume', 1)], vault('resume')],
+		['a late answer for an earlier lock does not open it', [trigger('startup', 0), trigger('resume', 1), noteCurrent(INBOX, 1)], vault('resume')],
+		['an answer after the lock ended changes nothing', [trigger('startup', 0), log('Fully synced', 1), noteCurrent(INBOX)], open('fully-synced')],
+		['follows a rename', [trigger('startup', 0), noteCurrent(INBOX), rename(INBOX, 'Later.md')], vault('startup', { currentPaths: ['Later.md'] })],
+		['"Fully synced" still ends the vault lock', [trigger('startup', 0), noteCurrent(INBOX), log('Fully synced', 1)], open('fully-synced')],
+	]);
+
+	cases('R2: reads the file field that current app versions use', [
+		['locks the open note on download', [snapshot('synced', 0), fileLog('Downloading file', INBOX, 1, [INBOX])], inbox()],
+		['locks the open note on merge', [snapshot('synced', 0), fileLog('Merging conflicted file', INBOX, 1, [INBOX])], inbox()],
+		['does not lock for another note', [snapshot('synced', 0), fileLog('Downloading file', 'Other.md', 1, [INBOX])], open()],
+		['unlocks when that download ends', [snapshot('synced', 0), fileLog('Downloading file', INBOX, 1, [INBOX]), fileLog('Downloading complete', INBOX, 2, [INBOX])], open('download-complete')],
+		['stays locked when another download ends', [snapshot('synced', 0), fileLog('Downloading file', INBOX, 1, [INBOX]), fileLog('Downloading complete', 'Other.md', 2, [INBOX])], inbox()],
 	]);
 
 	cases('R2: a change from another device locks the open note only', [
@@ -398,6 +421,21 @@ describe('isNoteCovered', () => {
 		['no note', undefined, { kind: 'all-notes' }, false],
 	])('%s', (_label, path, coverage, expected) => {
 		expect(isNoteCovered(path, coverage)).toBe(expected);
+	});
+});
+
+describe('a note that the server confirmed during a vault lock', () => {
+	const state = vault('startup', { currentPaths: [INBOX], slow: true });
+
+	it('is open, and the other notes stay locked', () => {
+		expect(isNoteLocked(state, INBOX, { kind: 'all-notes' })).toBe(false);
+		expect(isNoteLocked(state, 'Other.md', { kind: 'all-notes' })).toBe(true);
+	});
+
+	it('shows as open, and the other notes show the lock', () => {
+		expect(noteState(state, INBOX)).toEqual(open('note-current'));
+		expect(noteState(state, 'Other.md')).toEqual(state);
+		expect(noteState(state, undefined)).toEqual(state);
 	});
 });
 

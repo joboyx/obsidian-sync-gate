@@ -8,7 +8,7 @@
  */
 
 import { App, getIcon, MarkdownView, setIcon, setTooltip, type WorkspaceLeaf } from 'obsidian';
-import { isNoteCovered, isNoteLocked, type GateCoverage, type GateState } from './gate';
+import { isNoteCovered, isNoteLocked, noteState, type GateCoverage, type GateState } from './gate';
 import {
 	bannerView,
 	EDIT_ANYWAY_LABEL,
@@ -92,9 +92,6 @@ export class EditorLock {
 			return;
 		}
 		const coverage = this.options.coverage();
-		const indicator = indicatorView(state);
-		const showHeaderAction =
-			this.options.headerIndicator && showsHeaderIndicator(indicator.mode, this.options.headerIndicatorWhenOpen());
 		const leaves = new Set<WorkspaceLeaf>();
 		const views = new Set<MarkdownView>();
 		for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
@@ -113,6 +110,9 @@ export class EditorLock {
 			}
 			this.renderOverlay(view.contentEl, locked ? overlayView(state) : undefined);
 			this.renderBanner(view.contentEl, !locked && isNoteCovered(path, coverage) ? bannerView(state.banner) : undefined);
+			const indicator = indicatorView(noteState(state, path));
+			const showHeaderAction =
+				this.options.headerIndicator && showsHeaderIndicator(indicator.mode, this.options.headerIndicatorWhenOpen());
 			this.renderHeaderAction(view, showHeaderAction ? indicator : undefined);
 		}
 		this.forgetClosed(leaves, views);
